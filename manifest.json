@@ -1,0 +1,17 @@
+{
+  "name": "微机原理与接口技术 · MCS-51 全景复习站",
+  "short_name": "MCS-51复习",
+  "description": "《微机原理与接口技术》教材与12讲PPT同步移动复习站：挖空背诵、交互式硬件计算器、随手刷题与滑动闪卡",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f7fa",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
