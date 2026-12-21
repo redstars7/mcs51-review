@@ -1,11 +1,6 @@
 /* ==========================================================================
-   微机原理与接口技术 · MCS-51 移动优先全景复习站主程序 (app.js)
-   新增移动端与复习方式核心升级：
-   - 手机底部 5 栏导航 + 抽屉式 16 章目录
-   - 章节三模式切换：完整精讲 / 挖空背诵(点触揭晓) / 考前速背(只看考坑与公式)
-   - 章节小节折叠手风琴 + 一键展开/折叠
-   - 首页智能推荐下一步 + 4 大碎片时间速刷入口（随手10题 / 判断题快刷 / 不熟闪卡 / 错题本）
-   - 闪卡支持手机左右手势滑动切换 + 大按钮熟练度评级
+   微机原理与接口技术 · 极简按步复习路线主程序 (app.js)
+   核心结构：从上到下严格按「第 1 步 → 第 5 步」顺序推进，零冗余干扰
    ========================================================================== */
 
 (function () {
@@ -22,13 +17,13 @@
   };
 
   let state = loadState();
-  let currentView = "dashboard";
+  let currentView = "home";
   let currentChapterId = null;
-  let chapterStudyMode = "full"; // "full" | "cloze" | "cram"
+  let chapterStudyMode = "full"; // full | cloze | cram
   let allSectionsCollapsed = false;
 
   let quizSession = {
-    mode: "practice", // practice | quick10 | tf | mock | wrong
+    mode: "practice",
     filterChapter: "all",
     items: [],
     index: 0,
@@ -81,10 +76,7 @@
   function saveState() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // ignore storage errors
-    }
-    updateGlobalProgressUI();
+    } catch {}
   }
 
   function escapeHtml(str) {
@@ -98,97 +90,31 @@
   function applyTheme() {
     document.documentElement.setAttribute("data-theme", state.theme);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute("content", state.theme === "dark" ? "#0a0f1d" : "#0f766e");
+    if (metaTheme) metaTheme.setAttribute("content", state.theme === "dark" ? "#0b1120" : "#0f766e");
+    const btn = document.getElementById("themeToggleBtn");
+    if (btn) btn.textContent = state.theme === "dark" ? "☀" : "☾";
+  }
 
-    const ico = document.getElementById("themeIcon");
-    const lbl = document.getElementById("themeLabel");
-    const mobBtn = document.getElementById("mobileThemeBtn");
-    const sym = state.theme === "dark" ? "☀" : "☾";
-    if (ico && lbl) {
-      ico.textContent = sym;
-      lbl.textContent = state.theme === "dark" ? "切换浅色纸感模式" : "切换深色护眼模式";
+  function updateHeader(isHome, crumbText) {
+    const backBtn = document.getElementById("backHomeBtn");
+    const brand = document.getElementById("homeBrand");
+    const crumb = document.getElementById("pageCrumb");
+    if (backBtn) backBtn.hidden = isHome;
+    if (brand) brand.hidden = !isHome;
+    if (crumb) {
+      crumb.hidden = isHome;
+      crumb.textContent = crumbText || "";
     }
-    if (mobBtn) mobBtn.textContent = sym;
   }
 
-  function updateGlobalProgressUI() {
-    const total = window.REVIEW_DATA.chapters.length;
-    const done = window.REVIEW_DATA.chapters.filter(c => state.masteredChapters[c.id]).length;
-    const pct = total ? Math.round((done / total) * 100) : 0;
-
-    const fill = document.getElementById("topMeterFill");
-    const pctEl = document.getElementById("topMeterPct");
-    const sideProg = document.getElementById("sidebarProgress");
-    if (fill) fill.style.width = pct + "%";
-    if (pctEl) pctEl.textContent = pct + "%";
-    if (sideProg) sideProg.textContent = `${done}/${total}`;
-
-    const n = state.wrongIds.length;
-    const wrongBadge = document.getElementById("wrongCountBadge");
-    if (wrongBadge) {
-      wrongBadge.hidden = n === 0;
-      wrongBadge.textContent = `${n} 错题`;
+  function setHash(h) {
+    if (location.hash !== h) {
+      try { history.replaceState(null, "", h); } catch {}
     }
-    const mobileDot = document.getElementById("mobileWrongDot");
-    if (mobileDot) mobileDot.hidden = n === 0;
-
-    renderSidebarChapters();
-  }
-
-  function renderSidebarChapters() {
-    const pptList = document.getElementById("pptChapterList");
-    const extraList = document.getElementById("bookExtraChapterList");
-    if (!pptList || !extraList) return;
-
-    const pptChaps = window.REVIEW_DATA.chapters.filter(c => c.track === "ppt");
-    const extraChaps = window.REVIEW_DATA.chapters.filter(c => c.track === "book_extra");
-
-    const buildBtn = c => {
-      const active = currentView === "chapter" && currentChapterId === c.id;
-      const done = !!state.masteredChapters[c.id];
-      const stars = "★".repeat(c.priority || 1);
-      return `
-        <button class="chap-btn ${active ? "active" : ""} ${done ? "done" : ""}" data-open-chapter="${c.id}" title="${escapeHtml(c.title)}">
-          <span class="chap-num">${done ? "✓" : escapeHtml(c.shortCode)}</span>
-          <span class="chap-name">${escapeHtml(c.shortTitle || c.title)}</span>
-          <span class="chap-stars">${stars}</span>
-        </button>
-      `;
-    };
-
-    pptList.innerHTML = pptChaps.map(buildBtn).join("");
-    extraList.innerHTML = extraChaps.map(buildBtn).join("");
-
-    document.querySelectorAll("[data-open-chapter]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        openChapter(btn.dataset.openChapter);
-        closeMobileSidebar();
-      });
-    });
-  }
-
-  function setActiveNav(view) {
-    document.querySelectorAll(".nav-item[data-view]").forEach(btn => {
-      btn.classList.toggle("active", btn.dataset.view === view);
-    });
-    document.querySelectorAll(".tab-btn[data-view]").forEach(btn => {
-      const isMatch = btn.dataset.view === view || (view === "chapter" && btn.dataset.view === "dashboard");
-      btn.classList.toggle("active", isMatch);
-    });
-  }
-
-  function setBreadcrumb(text) {
-    const el = document.getElementById("breadcrumb");
-    if (el) el.textContent = text;
-  }
-
-  function closeMobileSidebar() {
-    document.getElementById("sidebar")?.classList.remove("open");
-    document.getElementById("sidebarBackdrop")?.classList.remove("open");
   }
 
   /* ========================================================================
-     Navigation Entry Points
+     Navigation
      ======================================================================== */
   function navigate(view, param, fromHash) {
     if (quizSession.timerId) {
@@ -197,47 +123,36 @@
     }
     currentView = view;
     if (view !== "chapter") currentChapterId = null;
-    setActiveNav(view);
-    renderSidebarChapters();
-
-    if (!fromHash) {
-      const h = view === "dashboard" ? "#dashboard"
-        : view === "labs" ? `#labs/${param || "memory"}`
-        : view === "reference" ? `#reference/${param || refTab}`
-        : view === "quiz" ? "#quiz"
-        : view === "flashcards" ? "#flashcards"
-        : `#${view}`;
-      if (location.hash !== h) {
-        try { history.replaceState(null, "", h); } catch {}
-      }
-    }
 
     const main = document.getElementById("mainContent");
     window.scrollTo({ top: 0, behavior: "instant" });
 
-    if (view === "dashboard") {
-      setBreadcrumb("复习总览");
-      renderDashboard(main);
+    if (view === "home") {
+      if (!fromHash) setHash("#home");
+      updateHeader(true);
+      renderHomePipeline(main);
     } else if (view === "chapter") {
-      openChapter(param || window.REVIEW_DATA.chapters[0]?.id);
+      openChapter(param || window.REVIEW_DATA.chapters[0]?.id, null, fromHash);
     } else if (view === "labs") {
-      setBreadcrumb("硬件计算器");
-      window.LABS.render(main, param);
+      const labId = param || "memory";
+      if (!fromHash) setHash(`#labs/${labId}`);
+      updateHeader(false, "第 4 步 · 硬件计算器");
+      window.LABS.render(main, labId);
     } else if (view === "reference") {
-      setBreadcrumb("速查手册");
-      renderReference(main, param);
-    } else if (view === "quiz") {
-      setBreadcrumb("题库与模拟考");
-      if (param && param.chapter) {
-        startQuiz("practice", param.chapter);
-      } else if (param && param.mode) {
-        startQuiz(param.mode, param.chapter || "all");
-      } else {
-        renderQuizHub(main);
-      }
+      const tab = param || refTab;
+      if (!fromHash) setHash(`#reference/${tab}`);
+      updateHeader(false, "第 4 步 · 速查一张表");
+      renderReference(main, tab);
     } else if (view === "flashcards") {
-      setBreadcrumb("滑动闪卡");
+      if (!fromHash) setHash("#flashcards");
+      updateHeader(false, "第 4 步 · 高频闪卡");
       renderFlashcards(main, param);
+    } else if (view === "quiz") {
+      if (!fromHash) setHash("#quiz");
+      updateHeader(false, "第 5 步 · 刷题与模拟考");
+      if (param && param.chapter) startQuiz("practice", param.chapter);
+      else if (param && param.mode) startQuiz(param.mode, param.chapter || "all");
+      else startQuiz("quick10", "all");
     }
   }
 
@@ -247,15 +162,8 @@
     currentView = "chapter";
     currentChapterId = chap.id;
     allSectionsCollapsed = false;
-    setActiveNav("chapter");
-    renderSidebarChapters();
-    setBreadcrumb(`${chap.shortCode} · ${chap.shortTitle || chap.title}`);
-    if (!fromHash) {
-      const h = `#chapter/${chap.id}`;
-      if (location.hash !== h) {
-        try { history.replaceState(null, "", h); } catch {}
-      }
-    }
+    if (!fromHash) setHash(`#chapter/${chap.id}`);
+    updateHeader(false, `${chap.shortCode} ${chap.shortTitle || chap.title}`);
 
     const main = document.getElementById("mainContent");
     renderChapterView(main, chap);
@@ -270,256 +178,277 @@
   }
 
   /* ========================================================================
-     1. Dashboard View (Mobile-First Sprint Hub + Dual-Track Chapters)
+     HOME: Strictly Ordered Top-to-Bottom 5-Step Review Pipeline
      ======================================================================== */
-  function getNextRecommendation() {
-    if (state.wrongIds.length >= 3) {
-      return {
-        label: `建议优先：消灭错题本中的 ${state.wrongIds.length} 道错题 →`,
-        action: () => navigate("quiz", { mode: "wrong" })
-      };
-    }
-    const nextHigh = window.REVIEW_DATA.chapters.find(c => c.priority === 3 && !state.masteredChapters[c.id]);
-    if (nextHigh) {
-      return {
-        label: `推荐下一步：精读核心必考「${nextHigh.shortCode} ${nextHigh.shortTitle}」→`,
-        action: () => openChapter(nextHigh.id)
-      };
-    }
-    const weakFc = window.REVIEW_DATA.flashcards.filter(f => (state.flashcardLevel[f.id] || 0) < 3).length;
-    if (weakFc > 0) {
-      return {
-        label: `推荐下一步：用滑动闪卡背完剩余 ${weakFc} 张考点 →`,
-        action: () => { fcSession.onlyWeak = true; navigate("flashcards"); }
-      };
-    }
-    return {
-      label: "全考点已通关！来一套 25 题限时模拟考检验手感 →",
-      action: () => navigate("quiz", { mode: "mock" })
-    };
-  }
+  function renderHomePipeline(main) {
+    const chaps = window.REVIEW_DATA.chapters;
+    const pptChaps = chaps.filter(c => c.track === "ppt");
+    const extraChaps = chaps.filter(c => c.track === "book_extra");
 
-  function renderDashboard(main) {
-    const chapters = window.REVIEW_DATA.chapters;
-    const pptChaps = chapters.filter(c => c.track === "ppt");
-    const extraChaps = chapters.filter(c => c.track === "book_extra");
-    const masteredCnt = chapters.filter(c => state.masteredChapters[c.id]).length;
+    const step1 = pptChaps.filter(c => ["ch01","ch02","ch03","ch04","ch05"].includes(c.id));
+    const step2 = pptChaps.filter(c => ["ch06","ch07","ch08"].includes(c.id));
+    const step3 = pptChaps.filter(c => ["ch09","ch10","ch11","ch12"].includes(c.id));
+
+    const donePpt = pptChaps.filter(c => state.masteredChapters[c.id]).length;
+    const pct = Math.round((donePpt / pptChaps.length) * 100);
+    const nextTodoChap = pptChaps.find(c => !state.masteredChapters[c.id]);
+
     const totalFC = window.REVIEW_DATA.flashcards.length;
-    const masteredFC = Object.values(state.flashcardLevel).filter(v => v === 3).length;
-    const weakFC = totalFC - masteredFC;
+    const doneFC = Object.values(state.flashcardLevel).filter(v => v === 3).length;
     const wrongCnt = state.wrongIds.length;
-    const acc = state.quizStats.answered > 0
-      ? Math.round((state.quizStats.correct / state.quizStats.answered) * 100) + "%"
-      : "—";
-    const todayCnt = state.dailyActivity?.date === todayStr() ? state.dailyActivity.count : 0;
-    const rec = getNextRecommendation();
+    const tfCnt = window.REVIEW_DATA.quizzes.filter(q => q.type === "判断题").length;
+
+    const countDone = list => `${list.filter(c => state.masteredChapters[c.id]).length}/${list.length}`;
+
+    const chapRowHtml = c => {
+      const done = !!state.masteredChapters[c.id];
+      const tag = c.priority === 3
+        ? `<span class="badge badge-amber">必考</span>`
+        : c.priority === 2
+          ? `<span class="badge badge-blue">常考</span>`
+          : `<span class="badge badge-gray">基础</span>`;
+      return `
+        <button class="row-item ${done ? "done" : ""}" data-chap="${c.id}">
+          <span class="row-check">${done ? "✓" : ""}</span>
+          <div class="row-body">
+            <div class="row-title-line">
+              <span class="row-code">${escapeHtml(c.shortCode)}</span>
+              <span class="row-title">${escapeHtml(c.shortTitle || c.title)}</span>
+              ${tag}
+            </div>
+            <div class="row-sub">${escapeHtml((c.tags || []).slice(0, 4).join(" · "))}</div>
+          </div>
+          <span class="row-arrow">›</span>
+        </button>
+      `;
+    };
+
+    const continueLabel = nextTodoChap
+      ? `继续学习：${nextTodoChap.shortCode} ${nextTodoChap.shortTitle} →`
+      : wrongCnt > 0
+        ? `核心章节已全通，去消灭 ${wrongCnt} 道错题 →`
+        : "全部章节已学完，开始 25 题模拟考 →";
 
     main.innerHTML = `
-      <section class="hero-banner">
-        <div class="hero-text">
-          <span class="hero-eyebrow">MCS-51 · 教材401页 + 12讲PPT(922页) 同步站</span>
-          <h1 class="hero-title">微机原理与接口技术</h1>
-          <p class="hero-desc">
-            支持手机端<strong>点触挖空背诵</strong>、<strong>考前速背</strong>、<strong>左右滑动闪卡</strong>与 6 大硬件计算器。碎片时间打开就能刷！
-          </p>
-          <button class="next-rec-pill" id="heroRecBtn">
-            <span>🎯</span>
-            <span>${escapeHtml(rec.label)}</span>
-          </button>
+      <!-- 顶部简洁总进度 -->
+      <section class="summary-banner">
+        <div class="summary-top">
+          <div>
+            <h1 class="summary-title">微机原理与接口技术 · 5 步复习</h1>
+            <p class="summary-sub">按下面第 1 步到第 5 步从上往下学即可（同步 12 讲 PPT 与教材）</p>
+          </div>
+          <div class="summary-pct">${pct}%</div>
         </div>
-        <div class="hero-stats-grid">
-          <div class="hero-stat">
-            <div class="hero-stat-val">${masteredCnt}/${chapters.length}</div>
-            <div class="hero-stat-lbl">掌握章节</div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+        <div class="summary-meta-row">
+          <div class="summary-counters">
+            <span>核心章 <strong>${donePpt}/12</strong></span>
+            <span>闪卡 <strong>${doneFC}/${totalFC}</strong></span>
+            <span>错题 <strong>${wrongCnt}</strong></span>
           </div>
-          <div class="hero-stat">
-            <div class="hero-stat-val">${todayCnt}</div>
-            <div class="hero-stat-lbl">今日已刷</div>
-          </div>
-          <div class="hero-stat">
-            <div class="hero-stat-val">${acc}</div>
-            <div class="hero-stat-lbl">刷题正确率</div>
-          </div>
-          <div class="hero-stat">
-            <div class="hero-stat-val">${masteredFC}/${totalFC}</div>
-            <div class="hero-stat-lbl">牢记闪卡</div>
-          </div>
+          <button class="btn btn-primary btn-sm" id="continueBtn">${escapeHtml(continueLabel)}</button>
         </div>
       </section>
 
-      <div class="section-head" style="margin-top:6px;">
-        <div>
-          <h2>碎片时间一键开刷</h2>
-          <p>通勤、睡前 3 分钟随时巩固一个核心考点</p>
-        </div>
-      </div>
-      <div class="sprint-grid">
-        <button class="sprint-tile" id="sprintQuick10">
-          <div class="sprint-tile-top">
-            <span class="sprint-ico teal">⚡</span>
-            <span class="badge badge-teal">3 分钟</span>
+      <!-- 第 1 步：基础与汇编 -->
+      <section class="step-block">
+        <div class="step-header">
+          <div class="step-num">1</div>
+          <div class="step-head-text">
+            <h2 class="step-title">第 1 步 · 打牢基础：硬件结构与汇编</h2>
+            <p class="step-desc">先吃透 8051 片内 RAM/SFR、寻址方式、标志位和伪指令</p>
           </div>
-          <div class="sprint-title">随手刷 10 题</div>
-          <div class="sprint-sub">随机抽取 10 道随堂与期末高频题，逐题秒看解析</div>
-        </button>
+          <span class="step-status">${countDone(step1)}</span>
+        </div>
+        <div class="step-list">
+          ${step1.map(chapRowHtml).join("")}
+        </div>
+      </section>
 
-        <button class="sprint-tile" id="sprintTF">
-          <div class="sprint-tile-top">
-            <span class="sprint-ico blue">🎯</span>
-            <span class="badge badge-blue">排雷专训</span>
+      <!-- 第 2 步：扩展与人机接口 -->
+      <section class="step-block">
+        <div class="step-header">
+          <div class="step-num s2">2</div>
+          <div class="step-head-text">
+            <h2 class="step-title">第 2 步 · 攻克扩展：存储器、I/O 与显示</h2>
+            <p class="step-desc">重点掌握 74LS373/138 地址译码、按键消抖和数码管动态扫描</p>
           </div>
-          <div class="sprint-title">高频判断题快刷</div>
-          <div class="sprint-sub">专治哈佛结构、DA A、量化误差、方式1重装等考坑</div>
-        </button>
+          <span class="step-status">${countDone(step2)}</span>
+        </div>
+        <div class="step-list">
+          ${step2.map(chapRowHtml).join("")}
+        </div>
+      </section>
 
-        <button class="sprint-tile" id="sprintWeakFC">
-          <div class="sprint-tile-top">
-            <span class="sprint-ico purple">❐</span>
-            <span class="badge badge-purple">剩 ${weakFC} 张</span>
+      <!-- 第 3 步：四大核心外设（期末大题） -->
+      <section class="step-block">
+        <div class="step-header">
+          <div class="step-num s3">3</div>
+          <div class="step-head-text">
+            <h2 class="step-title">第 3 步 · 拿满大题：中断、定时、模拟、串口</h2>
+            <p class="step-desc">期末分值最高！每章都有必考配置字、计算公式与编程题</p>
           </div>
-          <div class="sprint-title">滑动背不熟闪卡</div>
-          <div class="sprint-sub">左右滑动切换、点击翻面，专攻还未牢记的硬骨头</div>
-        </button>
-
-        <button class="sprint-tile" id="sprintWrongOrMock">
-          <div class="sprint-tile-top">
-            <span class="sprint-ico amber">${wrongCnt > 0 ? "📕" : "⏱"}</span>
-            <span class="badge ${wrongCnt > 0 ? "badge-red" : "badge-amber"}">${wrongCnt > 0 ? `${wrongCnt} 错题` : "25 题模拟"}</span>
+          <span class="step-status">${countDone(step3)}</span>
+        </div>
+        <div class="step-list">
+          ${step3.map(chapRowHtml).join("")}
+        </div>
+        <details class="extra-collapse">
+          <summary>
+            <span>▸ 教材拓展选读（C51 / 数字测频 / 可靠性 / 综合设计题，共 4 章）</span>
+            <span class="mono" style="font-size:12px;">${countDone(extraChaps)}</span>
+          </summary>
+          <div class="step-list">
+            ${extraChaps.map(chapRowHtml).join("")}
           </div>
-          <div class="sprint-title">${wrongCnt > 0 ? "消灭错题本" : "全真期末模拟考"}</div>
-          <div class="sprint-sub">${wrongCnt > 0 ? "集中重做曾答错的题目，答对可一键移出" : "随机 25 题限时 30 分钟，交卷看完整成绩复盘"}</div>
-        </button>
-      </div>
+        </details>
+      </section>
 
-      <div class="section-head">
-        <div>
-          <h2>四阶段考前冲刺路线</h2>
-          <p>建议按顺序攻克：基础架构 → 指令汇编 → 总线人机 → 四大外设大题</p>
+      <!-- 第 4 步：练计算 + 查表格 + 背闪卡 -->
+      <section class="step-block">
+        <div class="step-header">
+          <div class="step-num s4">4</div>
+          <div class="step-head-text">
+            <h2 class="step-title">第 4 步 · 练计算 &amp; 背考点</h2>
+            <p class="step-desc">亲手验算定时器/波特率/译码大题，再快速过一遍速查表和闪卡</p>
+          </div>
         </div>
-      </div>
-      <div class="roadmap-grid">
-        <div class="roadmap-card">
-          <div class="roadmap-phase">STAGE 01 · 基础架构</div>
-          <h3>微机概述与 8051 硬件</h3>
-          <p>吃透 <strong>CH-02/03</strong>：哈佛结构、128B RAM 分区、位寻址、PSW/SP/P0~P3、复位初值与机器周期。</p>
-        </div>
-        <div class="roadmap-card t2">
-          <div class="roadmap-phase">STAGE 02 · 软件核心</div>
-          <h3>111 条指令与汇编编程</h3>
-          <p>攻克 <strong>CH-04/05</strong>：7 种寻址、标志位影响、DA A、堆栈与 rel 计算、伪指令与延时子程序。</p>
-        </div>
-        <div class="roadmap-card t3">
-          <div class="roadmap-phase">STAGE 03 · 扩展与人机</div>
-          <h3>总线译码、I/O 与键盘显示</h3>
-          <p>掌握 <strong>CH-06/07/08</strong>：74LS373/138、未用地址位约定（存储器填0/IO填1）、消抖与动态扫描。</p>
-        </div>
-        <div class="roadmap-card t4">
-          <div class="roadmap-phase">STAGE 04 · 四大外设大题</div>
-          <h3>中断 · 定时 · A/D-D/A · 串口</h3>
-          <p>拿满 <strong>CH-09~12</strong> 大题分：5 中断入口、T0/T1 初值、DAC0832/ADC0809、波特率与 RS-485 多机。</p>
-        </div>
-      </div>
 
-      <div class="section-head">
-        <div>
-          <h2>核心课程 12 讲（PPT ↔ 教材双轨）</h2>
-          <p>点击进入可切换「精讲 / 点触挖空背诵 / 考前速背」三种复习方式</p>
+        <div class="step-sub-group">
+          <div class="step-sub-label">⚙ 互动硬件计算器（考前必练）</div>
+          <div class="pill-grid">
+            <button class="tool-pill" data-lab="memory">RAM 与 SFR</button>
+            <button class="tool-pill" data-lab="timer">定时器初值</button>
+            <button class="tool-pill" data-lab="uart">串口波特率</button>
+            <button class="tool-pill" data-lab="decoder">地址译码器</button>
+            <button class="tool-pill" data-lab="led">数码管段码</button>
+            <button class="tool-pill" data-lab="ppi8255">8255A控制字</button>
+          </div>
         </div>
-        <div class="scroll-chips" id="dashFilterBar">
-          <button class="chip active" data-df="all">全部 (${pptChaps.length})</button>
-          <button class="chip" data-df="high">只看核心必考 ★★★</button>
-          <button class="chip" data-df="todo">只看未掌握</button>
-        </div>
-      </div>
-      <div class="chapters-grid" id="dashPptGrid"></div>
 
-      <div class="section-head">
-        <div>
-          <h2>教材拓展章节（书本第 4、10、11、12 章）</h2>
-          <p>C51 程序设计、数字接口测频/测周、系统可靠性软件陷阱与附录 6 综合大题模板</p>
+        <div class="step-sub-group">
+          <div class="step-sub-label">⊞ 考前速查一张表</div>
+          <div class="pill-grid two">
+            <button class="tool-pill" data-ref="instructions">指令与标志位</button>
+            <button class="tool-pill" data-ref="sfrs">SFR 复位初值</button>
+            <button class="tool-pill" data-ref="vectors">中断入口 &amp; P3</button>
+            <button class="tool-pill" data-ref="formulas">12 条必背公式</button>
+          </div>
         </div>
-      </div>
-      <div class="chapters-grid" id="dashExtraGrid"></div>
+
+        <div class="step-list">
+          <button class="row-item" id="openFlashcardsRow">
+            <span class="row-check" style="border-color:var(--purple);color:var(--purple);">❐</span>
+            <div class="row-body">
+              <div class="row-title-line">
+                <span class="row-title">滑动背高频考点闪卡</span>
+                <span class="badge badge-purple">已牢记 ${doneFC} / ${totalFC}</span>
+              </div>
+              <div class="row-sub">支持手机左右滑动切卡、点击翻面，专攻未掌握考点</div>
+            </div>
+            <span class="row-arrow">›</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 第 5 步：考前刷题与模拟考验收 -->
+      <section class="step-block">
+        <div class="step-header">
+          <div class="step-num s5">5</div>
+          <div class="step-head-text">
+            <h2 class="step-title">第 5 步 · 考前验收：刷题排雷与模拟考</h2>
+            <p class="step-desc">先排概念坑，再清错题，最后做一次 25 题限时模拟</p>
+          </div>
+          <span class="step-status">共 ${window.REVIEW_DATA.quizzes.length} 题</span>
+        </div>
+        <div class="step-list">
+          <button class="row-item" data-qmode="tf">
+            <span class="row-check" style="border-color:var(--blue);color:var(--blue);">1</span>
+            <div class="row-body">
+              <div class="row-title-line">
+                <span class="row-title">高频判断题排雷</span>
+                <span class="badge badge-blue">${tfCnt} 题</span>
+              </div>
+              <div class="row-sub">专治哈佛结构、DA A、量化误差、方式1重装等高频考坑</div>
+            </div>
+            <span class="row-arrow">›</span>
+          </button>
+
+          <button class="row-item" data-qmode="quick10">
+            <span class="row-check" style="border-color:var(--accent);color:var(--accent);">2</span>
+            <div class="row-body">
+              <div class="row-title-line">
+                <span class="row-title">随手刷 10 题（随机自测）</span>
+                <span class="badge badge-teal">3 分钟</span>
+              </div>
+              <div class="row-sub">全库随机抽 10 题，做一题立刻看解析</div>
+            </div>
+            <span class="row-arrow">›</span>
+          </button>
+
+          <button class="row-item" data-qmode="wrong" ${wrongCnt === 0 ? "disabled" : ""}>
+            <span class="row-check" style="border-color:var(--red);color:var(--red);">3</span>
+            <div class="row-body">
+              <div class="row-title-line">
+                <span class="row-title">复盘错题本</span>
+                <span class="badge ${wrongCnt > 0 ? "badge-red" : "badge-green"}">${wrongCnt > 0 ? `待消灭 ${wrongCnt} 题` : "0 错题"}</span>
+              </div>
+              <div class="row-sub">${wrongCnt > 0 ? "重做答错的题，做对后可一键移出错题本" : "目前没有错题，先去刷一组题吧"}</div>
+            </div>
+            <span class="row-arrow">›</span>
+          </button>
+
+          <button class="row-item" data-qmode="mock">
+            <span class="row-check" style="border-color:var(--green);color:var(--green);">4</span>
+            <div class="row-body">
+              <div class="row-title-line">
+                <span class="row-title">期末 25 题限时模拟考</span>
+                <span class="badge badge-amber">30 分钟</span>
+              </div>
+              <div class="row-sub">全真交卷打分 + 逐题解析复盘，检验最终备考水平</div>
+            </div>
+            <span class="row-arrow">›</span>
+          </button>
+        </div>
+      </section>
     `;
 
-    main.querySelector("#heroRecBtn").addEventListener("click", rec.action);
-    main.querySelector("#sprintQuick10").addEventListener("click", () => navigate("quiz", { mode: "quick10" }));
-    main.querySelector("#sprintTF").addEventListener("click", () => navigate("quiz", { mode: "tf" }));
-    main.querySelector("#sprintWeakFC").addEventListener("click", () => {
+    main.querySelector("#continueBtn").addEventListener("click", () => {
+      if (nextTodoChap) openChapter(nextTodoChap.id);
+      else if (wrongCnt > 0) navigate("quiz", { mode: "wrong" });
+      else navigate("quiz", { mode: "mock" });
+    });
+
+    main.querySelectorAll("[data-chap]").forEach(btn => {
+      btn.addEventListener("click", () => openChapter(btn.dataset.chap));
+    });
+    main.querySelectorAll("[data-lab]").forEach(btn => {
+      btn.addEventListener("click", () => navigate("labs", btn.dataset.lab));
+    });
+    main.querySelectorAll("[data-ref]").forEach(btn => {
+      btn.addEventListener("click", () => navigate("reference", btn.dataset.ref));
+    });
+    main.querySelector("#openFlashcardsRow").addEventListener("click", () => {
       fcSession.filterChapter = "all";
-      fcSession.onlyWeak = weakFC > 0;
+      fcSession.onlyWeak = false;
       fcSession.index = 0;
       fcSession.flipped = false;
       navigate("flashcards");
     });
-    main.querySelector("#sprintWrongOrMock").addEventListener("click", () => {
-      navigate("quiz", { mode: wrongCnt > 0 ? "wrong" : "mock" });
-    });
-
-    const renderGrid = (filter) => {
-      let list = pptChaps;
-      if (filter === "high") list = pptChaps.filter(c => c.priority === 3);
-      else if (filter === "todo") list = pptChaps.filter(c => !state.masteredChapters[c.id]);
-
-      const grid = main.querySelector("#dashPptGrid");
-      grid.innerHTML = list.length ? list.map(chapterCardHtml).join("") : `<div class="card">当前筛选下没有未掌握章节，太棒了！</div>`;
-      bindChapterCards(grid);
-    };
-
-    renderGrid("all");
-
-    const extraGrid = main.querySelector("#dashExtraGrid");
-    extraGrid.innerHTML = extraChaps.map(chapterCardHtml).join("");
-    bindChapterCards(extraGrid);
-
-    main.querySelectorAll("[data-df]").forEach(btn => {
+    main.querySelectorAll("[data-qmode]").forEach(btn => {
       btn.addEventListener("click", () => {
-        main.querySelectorAll("[data-df]").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        renderGrid(btn.dataset.df);
+        if (btn.disabled) return;
+        navigate("quiz", { mode: btn.dataset.qmode });
       });
     });
   }
 
-  function chapterCardHtml(c) {
-    const done = !!state.masteredChapters[c.id];
-    const pBadge = c.priority === 3
-      ? `<span class="badge badge-amber">★★★ 必考核心</span>`
-      : c.priority === 2
-        ? `<span class="badge badge-blue">★★ 常考重点</span>`
-        : `<span class="badge badge-gray">★ 基础/拓展</span>`;
-    return `
-      <article class="chapter-card ${done ? "mastered" : ""}" data-card-chap="${c.id}">
-        <div class="chapter-card-top">
-          <span class="badge ${done ? "badge-green" : "badge-teal"} mono">${done ? "✓ 已掌握 · " : ""}${escapeHtml(c.shortCode)}</span>
-          ${pBadge}
-        </div>
-        <h3>${escapeHtml(c.title)}</h3>
-        <div class="chapter-card-meta">
-          <span>📑 ${escapeHtml(c.pptRef)}</span>
-          <span>📘 ${escapeHtml(c.bookRef)}</span>
-        </div>
-        <p class="chapter-card-summary">${escapeHtml(c.summary)}</p>
-        <div class="chapter-card-tags">
-          ${(c.tags || []).slice(0, 5).map(t => `<span class="tag-pill">${escapeHtml(t)}</span>`).join("")}
-        </div>
-      </article>
-    `;
-  }
-
-  function bindChapterCards(scope) {
-    scope.querySelectorAll("[data-card-chap]").forEach(card => {
-      card.addEventListener("click", () => openChapter(card.dataset.cardChap));
-    });
-  }
-
   /* ========================================================================
-     2. Chapter Study View (3 Study Modes + Cloze Recall + Accordion Sections)
+     CHAPTER VIEW: Single-Column Guided Study (Read/Cloze -> Exercises -> Check -> Next)
      ======================================================================== */
   function renderChapterView(main, chap) {
     const chapters = window.REVIEW_DATA.chapters;
     const idx = chapters.findIndex(c => c.id === chap.id);
-    const prevChap = idx > 0 ? chapters[idx - 1] : null;
     const nextChap = idx < chapters.length - 1 ? chapters[idx + 1] : null;
     const done = !!state.masteredChapters[chap.id];
     const chapQuizCount = window.REVIEW_DATA.quizzes.filter(q => q.chapter === chap.id).length;
@@ -534,71 +463,55 @@
       : (chap.exercises || []);
 
     main.innerHTML = `
-      <div class="chapter-hero">
-        <div class="chapter-hero-badges">
+      <div class="chapter-head-card">
+        <div class="chapter-head-badges">
           <span class="badge badge-teal mono">${escapeHtml(chap.shortCode)}</span>
           <span class="badge badge-blue">📑 ${escapeHtml(chap.pptRef)}</span>
           <span class="badge badge-purple">📘 ${escapeHtml(chap.bookRef)}</span>
-          <span class="badge badge-amber">${"★".repeat(chap.priority || 1)} ${chap.priority === 3 ? "期末高频核心" : chap.priority === 2 ? "常考重点" : "基础/拓展"}</span>
         </div>
         <h1>${escapeHtml(chap.title)}</h1>
-        <p class="chapter-hero-desc">${escapeHtml(chap.summary)}</p>
-        <div class="chapter-hero-toolbar">
-          <button class="btn ${done ? "btn-secondary" : "btn-primary"}" id="toggleMasterBtn">
-            ${done ? "✓ 已掌握" : "标记已掌握"}
-          </button>
-          ${chapQuizCount ? `<button class="btn btn-secondary" id="chapQuizBtn">本章刷题 (${chapQuizCount})</button>` : ""}
-          ${chapFcCount ? `<button class="btn btn-secondary" id="chapFcBtn">本章闪卡 (${chapFcCount})</button>` : ""}
-          ${chap.relatedLab ? `<button class="btn btn-secondary" id="chapLabBtn">⚙ 配套计算器</button>` : ""}
-        </div>
+        <p>${escapeHtml(chap.summary)}</p>
       </div>
 
-      <!-- Sticky 3-Mode Review Switcher -->
+      <!-- Sticky Study Mode Switcher -->
       <div class="study-mode-bar">
-        <div class="segmented-control" role="tablist" aria-label="复习模式">
-          <button class="seg-btn ${chapterStudyMode === "full" ? "active" : ""}" data-smode="full">📖 完整精讲</button>
+        <div class="segmented-control" role="tablist" aria-label="本章复习方式">
+          <button class="seg-btn ${chapterStudyMode === "full" ? "active" : ""}" data-smode="full">📖 正常阅读</button>
           <button class="seg-btn ${chapterStudyMode === "cloze" ? "active" : ""}" data-smode="cloze">🙈 挖空背诵</button>
-          <button class="seg-btn ${chapterStudyMode === "cram" ? "active" : ""}" data-smode="cram">⚡ 考前速背</button>
+          <button class="seg-btn ${chapterStudyMode === "cram" ? "active" : ""}" data-smode="cram">⚡ 只看考坑</button>
         </div>
         <div class="mode-tools">
           ${isCloze ? `
             <button class="btn btn-secondary btn-sm" id="revealAllClozeBtn">显示全部</button>
             <button class="btn btn-ghost btn-sm" id="hideAllClozeBtn">重新挖空</button>
           ` : ""}
-          <button class="btn btn-ghost btn-sm" id="toggleAllSecBtn">${allSectionsCollapsed ? "展开全部小节" : "折叠全部小节"}</button>
+          <button class="btn btn-ghost btn-sm" id="toggleAllSecBtn">${allSectionsCollapsed ? "展开小节" : "折叠小节"}</button>
         </div>
       </div>
 
       ${isCloze ? `
         <div class="cloze-hint-bar">
-          <span>💡 <strong>主动回忆背诵模式</strong>：已自动遮盖本章核心术语、十六进制地址与公式，点击任意色块即可揭晓答案！</span>
+          <span>💡 点击任意蓝色挖空块即可揭晓答案</span>
           <span class="mono" id="clozeCounter">0 / 0</span>
         </div>
       ` : ""}
 
       ${isCram ? `
         <div class="cloze-hint-bar" style="background:var(--amber-soft);border-color:var(--amber-border);color:var(--amber);">
-          <span>⚡ <strong>考前速背模式</strong>：已自动过滤大段文字，仅保留寄存器位图、必背公式、高频考坑（⚠）与重点习题（★）。</span>
+          <span>⚡ 仅保留寄存器位图、必背公式、高频考坑与重点习题</span>
         </div>
       ` : ""}
 
-      <div class="toc-strip">
-        ${chap.sections.map((s, i) => `<a class="toc-link" href="#sec-${i}">${i + 1}. ${escapeHtml(s.title)}</a>`).join("")}
-        ${displayExercises.length ? `<a class="toc-link" href="#sec-exercises">📘 习题精解 (${displayExercises.length})</a>` : ""}
-        <a class="toc-link" href="#sec-notes">✎ 个人笔记</a>
-      </div>
-
       <div id="chapterStudyBody" class="${isCloze ? "cloze-mode" : ""}">
-        ${renderedSections.length ? renderedSections.join("") : `<div class="card" style="margin-bottom:14px;">本章无单独考坑/公式卡片，请切换至「完整精讲」或「挖空背诵」查看核心要点。</div>`}
+        ${renderedSections.length ? renderedSections.join("") : `<div class="card" style="margin-bottom:12px;">本章无单独考坑/公式卡片，请切换「正常阅读」或「挖空背诵」。</div>`}
 
         ${displayExercises.length ? `
           <section class="study-section ${allSectionsCollapsed ? "collapsed" : ""}" id="sec-exercises">
             <button class="study-section-head" data-toggle-sec>
-              <span class="study-section-title"><span class="sec-idx">习题</span> 教材课后思考题与作业精解 (${displayExercises.length})</span>
+              <span class="study-section-title"><span class="sec-idx">习题</span> 教材课后习题精解 (${displayExercises.length})</span>
               <span class="sec-chevron">▼</span>
             </button>
             <div class="study-section-body">
-              <p style="font-size:13px;color:var(--text-muted);margin-top:0;">点击题目展开参考思路与答案（★ 为教材蓝笔重点或 PPT 作业题）：</p>
               ${displayExercises.map(ex => `
                 <details class="exercise-item">
                   <summary>${ex.star ? `<span class="badge badge-amber" style="flex-shrink:0;">★ 重点</span>` : ""}<span>${escapeHtml(ex.q)}</span></summary>
@@ -610,23 +523,33 @@
         ` : ""}
       </div>
 
-      <section class="study-section notes-box" id="sec-notes">
+      <section class="study-section notes-box collapsed" id="sec-notes">
         <button class="study-section-head" data-toggle-sec>
-          <span class="study-section-title"><span class="sec-idx">笔记</span> 本章个人复习批注（自动本地保存）</span>
+          <span class="study-section-title"><span class="sec-idx">笔记</span> 记一条本章个人笔记${state.notes[chap.id] ? "（已记录）" : ""}</span>
           <span class="sec-chevron">▼</span>
         </button>
         <div class="study-section-body">
-          <textarea id="chapterNoteArea" placeholder="在此记录本章老师划的考纲重点、自己的易错题提醒或口诀...">${escapeHtml(state.notes[chap.id] || "")}</textarea>
+          <textarea id="chapterNoteArea" placeholder="记下老师划的重点或自己易错的地方，自动保存...">${escapeHtml(state.notes[chap.id] || "")}</textarea>
         </div>
       </section>
 
-      <div style="display:flex;justify-content:space-between;gap:10px;margin-top:18px;flex-wrap:wrap;">
-        ${prevChap ? `<button class="btn btn-secondary" id="prevChapBtn">← ${escapeHtml(prevChap.shortCode)} ${escapeHtml(prevChap.shortTitle || prevChap.title)}</button>` : `<span></span>`}
-        ${nextChap ? `<button class="btn btn-primary" id="nextChapBtn">${escapeHtml(nextChap.shortCode)} ${escapeHtml(nextChap.shortTitle || nextChap.title)} →</button>` : `<button class="btn btn-primary" id="backDashBtn">返回总览</button>`}
-      </div>
+      <!-- 学完本章：自测 + 打钩 + 进下一章 -->
+      <section class="chapter-finish-card">
+        <div style="font-size:14px;font-weight:800;">学完本章了？马上做两件小事巩固：</div>
+        <div class="chapter-finish-actions">
+          ${chapQuizCount ? `<button class="btn btn-secondary btn-sm" id="chapQuizBtn">✓ 刷本章 ${chapQuizCount} 道题</button>` : ""}
+          ${chapFcCount ? `<button class="btn btn-secondary btn-sm" id="chapFcBtn">❐ 背本章 ${chapFcCount} 张闪卡</button>` : ""}
+          ${chap.relatedLab ? `<button class="btn btn-secondary btn-sm" id="chapLabBtn">⚙ 打开本章计算器</button>` : ""}
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;">
+          <button class="btn ${done ? "btn-secondary" : "btn-primary"}" id="toggleMasterBtn" style="flex:1;">
+            ${done ? "✓ 已学完（点此取消）" : "✓ 标记本章已学完"}
+          </button>
+          ${nextChap ? `<button class="btn btn-primary" id="nextChapBtn" style="flex:1;">下一章：${escapeHtml(nextChap.shortCode)} →</button>` : `<button class="btn btn-primary" id="backStepBtn" style="flex:1;">返回步骤列表 →</button>`}
+        </div>
+      </section>
     `;
 
-    // Bind Study Mode Switcher
     main.querySelectorAll("[data-smode]").forEach(btn => {
       btn.addEventListener("click", () => {
         chapterStudyMode = btn.dataset.smode;
@@ -634,45 +557,42 @@
       });
     });
 
-    // Bind Collapsible Section Accordions
     main.querySelectorAll("[data-toggle-sec]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        btn.closest(".study-section")?.classList.toggle("collapsed");
-      });
+      btn.addEventListener("click", () => btn.closest(".study-section")?.classList.toggle("collapsed"));
     });
 
     main.querySelector("#toggleAllSecBtn")?.addEventListener("click", () => {
       allSectionsCollapsed = !allSectionsCollapsed;
-      main.querySelectorAll(".study-section").forEach(sec => {
+      main.querySelectorAll("#chapterStudyBody .study-section").forEach(sec => {
         sec.classList.toggle("collapsed", allSectionsCollapsed);
       });
-      main.querySelector("#toggleAllSecBtn").textContent = allSectionsCollapsed ? "展开全部小节" : "折叠全部小节";
+      main.querySelector("#toggleAllSecBtn").textContent = allSectionsCollapsed ? "展开小节" : "折叠小节";
     });
 
-    // Activate interactive Cloze Blanks if in Cloze Mode
-    if (isCloze) {
-      setupClozeTargets(main);
-    }
+    if (isCloze) setupClozeTargets(main);
 
     main.querySelector("#toggleMasterBtn").addEventListener("click", () => {
       state.masteredChapters[chap.id] = !state.masteredChapters[chap.id];
       saveState();
       renderChapterView(main, chap);
     });
-
     main.querySelector("#chapQuizBtn")?.addEventListener("click", () => navigate("quiz", { chapter: chap.id }));
     main.querySelector("#chapFcBtn")?.addEventListener("click", () => navigate("flashcards", { chapter: chap.id }));
     main.querySelector("#chapLabBtn")?.addEventListener("click", () => navigate("labs", chap.relatedLab));
+    main.querySelector("#nextChapBtn")?.addEventListener("click", () => {
+      if (!state.masteredChapters[chap.id]) {
+        state.masteredChapters[chap.id] = true;
+        saveState();
+      }
+      openChapter(nextChap.id);
+    });
+    main.querySelector("#backStepBtn")?.addEventListener("click", () => navigate("home"));
 
     const noteArea = main.querySelector("#chapterNoteArea");
     noteArea.addEventListener("input", () => {
       state.notes[chap.id] = noteArea.value;
       saveState();
     });
-
-    main.querySelector("#prevChapBtn")?.addEventListener("click", () => openChapter(prevChap.id));
-    main.querySelector("#nextChapBtn")?.addEventListener("click", () => openChapter(nextChap.id));
-    main.querySelector("#backDashBtn")?.addEventListener("click", () => navigate("dashboard"));
 
     main.querySelectorAll("[data-copy]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -688,14 +608,12 @@
   function setupClozeTargets(main) {
     const body = main.querySelector("#chapterStudyBody");
     if (!body) return;
-    // Mark top-level <strong> and <code> inside points, callouts, tables, and exercise answers as tappable cloze targets
     const candidates = body.querySelectorAll(".point-list strong, .point-list code, .callout strong, .callout code, .data-table td strong, .data-table td code, .exercise-ans strong, .exercise-ans code");
     const targets = [];
     candidates.forEach(el => {
       if (el.closest(".cloze-target") || el.closest(".callout-title") || el.closest(".code-card")) return;
       el.classList.add("cloze-target");
       el.setAttribute("tabindex", "0");
-      el.setAttribute("title", "点击揭晓考点");
       targets.push(el);
     });
 
@@ -798,7 +716,7 @@
             </div>
             <pre>${escapeHtml(ex.code)}</pre>
           </div>
-          ${ex.explain ? `<p style="margin:-4px 0 12px;font-size:13px;color:var(--text-secondary);"><strong>解析：</strong>${ex.explain}</p>` : ""}
+          ${ex.explain ? `<p style="margin:-4px 0 11px;font-size:13px;color:var(--text-secondary);"><strong>解析：</strong>${ex.explain}</p>` : ""}
         `;
       }
     }
@@ -817,25 +735,21 @@
   }
 
   /* ========================================================================
-     3. Reference & Cheat Sheet View
+     REFERENCE SHEET VIEW
      ======================================================================== */
   function renderReference(main, initialTab) {
     if (initialTab) refTab = initialTab;
     const tabs = [
-      { id: "instructions", label: "指令速查与标志位" },
-      { id: "sfrs", label: "SFR 与复位初值" },
-      { id: "vectors", label: "中断向量 & P3功能" },
-      { id: "formulas", label: "必背 12 条公式" }
+      { id: "instructions", label: "指令与标志位" },
+      { id: "sfrs", label: "SFR 初值" },
+      { id: "vectors", label: "中断与 P3" },
+      { id: "formulas", label: "12 条公式" }
     ];
 
     main.innerHTML = `
       <div class="chapter-hero">
-        <div class="chapter-hero-badges">
-          <span class="badge badge-teal">考前速查手册</span>
-          <span class="badge badge-blue">随时一秒查地址、标志位与公式</span>
-        </div>
-        <h1>MCS-51 核心速查表</h1>
-        <p class="chapter-hero-desc">汇总教材附录与 12 讲 PPT 中最常查、最易混的指令、SFR、中断入口与计算公式。</p>
+        <h1>MCS-51 考前速查一张表</h1>
+        <p class="chapter-hero-desc">汇总指令标志位、SFR 复位初值、中断向量入口、P3 第二功能与 12 条必背公式。</p>
         <div class="lab-tabs">
           ${tabs.map(t => `<button class="chip ${refTab === t.id ? "active" : ""}" data-reftab="${t.id}">${t.label}</button>`).join("")}
         </div>
@@ -861,22 +775,16 @@
     const cats = ["all", "数据传送", "算术运算", "逻辑运算", "控制转移", "位操作"];
     root.innerHTML = `
       <div class="card">
-        <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px;">
-          <input type="text" class="form-control" id="instFilterInput" placeholder="输入助记符或关键词筛选，如 MOVC / DA / CJNE / 借位..." value="${escapeHtml(refInstQuery)}" />
+        <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:12px;">
+          <input type="text" class="form-control" id="instFilterInput" placeholder="输入指令筛选，如 MOVC / DA / CJNE..." value="${escapeHtml(refInstQuery)}" />
           <div class="scroll-chips">
-            ${cats.map(c => `<button class="chip ${refInstCat === c ? "active" : ""}" data-icat="${c}">${c === "all" ? "全部分类" : c}</button>`).join("")}
+            ${cats.map(c => `<button class="chip ${refInstCat === c ? "active" : ""}" data-icat="${c}">${c === "all" ? "全部" : c}</button>`).join("")}
           </div>
         </div>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
-              <tr>
-                <th>助记符</th>
-                <th>分类</th>
-                <th>字节/周期</th>
-                <th>标志位影响</th>
-                <th>功能与高频考坑</th>
-              </tr>
+              <tr><th>助记符</th><th>分类</th><th>字节/周期</th><th>标志位</th><th>功能与考坑</th></tr>
             </thead>
             <tbody id="instTbody"></tbody>
           </table>
@@ -896,22 +804,16 @@
           <td class="mono" style="font-weight:700;color:var(--blue);white-space:nowrap;">${escapeHtml(it.mnem)}</td>
           <td><span class="badge badge-gray">${escapeHtml(it.cat)}</span></td>
           <td class="mono" style="white-space:nowrap;">${escapeHtml(it.cost)}</td>
-          <td class="mono" style="font-size:12.5px;white-space:nowrap;">${escapeHtml(it.flags)}</td>
+          <td class="mono" style="font-size:12px;white-space:nowrap;">${escapeHtml(it.flags)}</td>
           <td>${it.desc}</td>
         </tr>
-      `).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:24px;">未匹配到指令</td></tr>`;
+      `).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:20px;">未匹配到指令</td></tr>`;
     };
 
     root.querySelectorAll("[data-icat]").forEach(b => {
-      b.addEventListener("click", () => {
-        refInstCat = b.dataset.icat;
-        renderInstRef(root);
-      });
+      b.addEventListener("click", () => { refInstCat = b.dataset.icat; renderInstRef(root); });
     });
-    root.querySelector("#instFilterInput").addEventListener("input", e => {
-      refInstQuery = e.target.value;
-      drawRows();
-    });
+    root.querySelector("#instFilterInput").addEventListener("input", e => { refInstQuery = e.target.value; drawRows(); });
     drawRows();
   }
 
@@ -919,21 +821,19 @@
     root.innerHTML = `
       <div class="card">
         <div class="callout" style="margin-top:0;">
-          <div class="callout-title">💡 SFR 位寻址速记口诀</div>
-          <div>凡是字节地址能被 <strong>8 整除</strong>（末位 <code>0H</code> 或 <code>8H</code>）的 SFR 均可位寻址！特别注意 <strong>TMOD (89H)、PCON (87H)、SP (81H)、SBUF (99H)、THx/TLx</strong> 均不可位寻址！</div>
+          <div class="callout-title">💡 位寻址口诀</div>
+          <div>字节地址末位为 <code>0H</code> 或 <code>8H</code>（能被 8 整除）才可位寻址！<strong>TMOD(89H)、PCON(87H)、SP(81H)、SBUF(99H)</strong> 均不可位寻址。</div>
         </div>
         <div class="table-wrap">
           <table class="data-table">
-            <thead>
-              <tr><th>符号</th><th>中文名称</th><th>字节地址</th><th>可位寻址</th><th>复位初值</th><th>核心作用与考点</th></tr>
-            </thead>
+            <thead><tr><th>符号</th><th>名称</th><th>地址</th><th>位寻址</th><th>复位值</th><th>核心考点</th></tr></thead>
             <tbody>
               ${window.REVIEW_DATA.sfrs.map(s => `
                 <tr>
                   <td class="mono" style="font-weight:800;color:var(--accent);">${escapeHtml(s.sym)}</td>
                   <td style="white-space:nowrap;">${escapeHtml(s.name)}</td>
                   <td class="mono" style="font-weight:700;">${escapeHtml(s.addr)}</td>
-                  <td>${s.bitAddr ? `<span class="badge badge-green">可位寻址</span>` : `<span class="badge badge-gray">仅字节</span>`}</td>
+                  <td>${s.bitAddr ? `<span class="badge badge-green">可</span>` : `<span class="badge badge-gray">仅字节</span>`}</td>
                   <td class="mono">${escapeHtml(s.reset)}</td>
                   <td>${s.desc}</td>
                 </tr>
@@ -947,21 +847,18 @@
 
   function renderVectorRef(root) {
     root.innerHTML = `
-      <div class="card" style="margin-bottom:14px;">
-        <h2 style="margin-top:0;font-size:16.5px;">8051 五大中断源、自然优先级、入口地址与标志清除</h2>
+      <div class="card" style="margin-bottom:12px;">
+        <h2 style="margin-top:0;font-size:16px;">8051 五大中断源与自然优先级</h2>
         <div class="table-wrap">
           <table class="data-table">
-            <thead>
-              <tr><th>自然优先级</th><th>中断源</th><th>入口地址</th><th>允许位</th><th>优先级位</th><th>标志位及清除方式</th></tr>
-            </thead>
+            <thead><tr><th>顺序</th><th>中断源</th><th>入口</th><th>允许/优先</th><th>标志与清除方式</th></tr></thead>
             <tbody>
               ${window.REVIEW_DATA.interruptVectors.map(v => `
                 <tr>
                   <td class="mono" style="font-weight:700;">${escapeHtml(v.order)}</td>
                   <td style="white-space:nowrap;"><strong>${escapeHtml(v.source)}</strong></td>
                   <td class="mono" style="font-weight:800;color:var(--blue);">${escapeHtml(v.vector)}</td>
-                  <td class="mono">${escapeHtml(v.ie)}</td>
-                  <td class="mono">${escapeHtml(v.ip)}</td>
+                  <td class="mono">${escapeHtml(v.ie)} / ${escapeHtml(v.ip)}</td>
                   <td>${v.clear}</td>
                 </tr>
               `).join("")}
@@ -969,19 +866,17 @@
           </table>
         </div>
       </div>
-
       <div class="card">
-        <h2 style="margin-top:0;font-size:16.5px;">P3 口第二功能速查表（必背！）</h2>
+        <h2 style="margin-top:0;font-size:16px;">P3 口第二功能（必背）</h2>
         <div class="table-wrap">
           <table class="data-table">
-            <thead><tr><th>引脚</th><th>第二功能</th><th>功能说明</th><th>所属章节</th></tr></thead>
+            <thead><tr><th>引脚</th><th>功能</th><th>说明</th></tr></thead>
             <tbody>
               ${window.REVIEW_DATA.p3AltFunctions.map(p => `
                 <tr>
                   <td class="mono" style="font-weight:700;white-space:nowrap;">${escapeHtml(p.pin)}</td>
                   <td class="mono" style="font-weight:800;color:var(--accent);">${escapeHtml(p.alt)}</td>
                   <td>${escapeHtml(p.desc)}</td>
-                  <td><span class="badge badge-blue">${escapeHtml(p.chap)}</span></td>
                 </tr>
               `).join("")}
             </tbody>
@@ -996,10 +891,10 @@
       <div class="chapters-grid">
         ${window.REVIEW_DATA.formulas.map(f => `
           <div class="card">
-            <span class="badge badge-teal" style="margin-bottom:7px;">${escapeHtml(f.chap)}</span>
-            <h3 style="margin:0 0 7px;font-size:15.5px;">${escapeHtml(f.title)}</h3>
+            <span class="badge badge-teal" style="margin-bottom:6px;">${escapeHtml(f.chap)}</span>
+            <h3 style="margin:0 0 6px;font-size:15px;">${escapeHtml(f.title)}</h3>
             <div class="formula-box">${escapeHtml(f.expr)}</div>
-            <p style="margin:8px 0 0;font-size:13px;color:var(--text-secondary);">${f.note}</p>
+            <p style="margin:7px 0 0;font-size:13px;color:var(--text-secondary);">${f.note}</p>
           </div>
         `).join("")}
       </div>
@@ -1007,70 +902,8 @@
   }
 
   /* ========================================================================
-     4. Quiz, Quick-10 Sprint, TF Blitz, Mock Exam & Mistake Notebook
+     QUIZ RUNNER (TF / Quick10 / Chapter / Wrong / Mock)
      ======================================================================== */
-  function renderQuizHub(main) {
-    const allQ = window.REVIEW_DATA.quizzes;
-    const tfCount = allQ.filter(q => q.type === "判断题").length;
-    const wrongCnt = state.wrongIds.length;
-    const chapters = window.REVIEW_DATA.chapters;
-
-    main.innerHTML = `
-      <div class="chapter-hero">
-        <div class="chapter-hero-badges">
-          <span class="badge badge-teal">全课程精选 ${allQ.length} 题</span>
-          <span class="badge badge-blue">雨课堂随堂原题 + 教材重点计算题</span>
-        </div>
-        <h1>题库演练、期末模拟与错题本</h1>
-        <p class="chapter-hero-desc">所有题目均附逐项解析与原考点溯源。答错自动收入错题本，随时针对薄弱点开刷。</p>
-        <div class="chapter-hero-toolbar">
-          <button class="btn btn-primary" id="btnQuick10">⚡ 随手刷 10 题</button>
-          <button class="btn btn-secondary" id="btnStartMock">⏱ 25 题限时模拟</button>
-          <button class="btn btn-secondary" id="btnTFBlitz">🎯 判断题专训 (${tfCount}题)</button>
-          <button class="btn btn-secondary" id="btnStartWrong" ${wrongCnt === 0 ? "disabled" : ""}>📕 错题本 (${wrongCnt})</button>
-          ${wrongCnt > 0 ? `<button class="btn btn-ghost btn-sm" id="btnClearWrong">清空错题</button>` : ""}
-        </div>
-      </div>
-
-      <div class="section-head">
-        <div>
-          <h2>按章节专项刷题</h2>
-          <p>看完一章立刻自测巩固</p>
-        </div>
-      </div>
-      <div class="chapters-grid">
-        ${chapters.map(c => {
-          const cnt = allQ.filter(q => q.chapter === c.id).length;
-          if (!cnt) return "";
-          const w = allQ.filter(q => q.chapter === c.id && state.wrongIds.includes(q.id)).length;
-          return `
-            <div class="chapter-card" data-qchap="${c.id}">
-              <div class="chapter-card-top">
-                <span class="badge badge-teal mono">${escapeHtml(c.shortCode)}</span>
-                ${w > 0 ? `<span class="badge badge-red">${w} 道错题</span>` : `<span class="badge badge-blue">${cnt} 题</span>`}
-              </div>
-              <h3>${escapeHtml(c.title)}</h3>
-              <p class="chapter-card-summary">覆盖本章核心概念、寄存器位定义、随堂测验与典型计算题。</p>
-            </div>
-          `;
-        }).join("")}
-      </div>
-    `;
-
-    main.querySelector("#btnQuick10").addEventListener("click", () => startQuiz("quick10", "all"));
-    main.querySelector("#btnStartMock").addEventListener("click", () => startQuiz("mock", "all"));
-    main.querySelector("#btnTFBlitz").addEventListener("click", () => startQuiz("tf", "all"));
-    main.querySelector("#btnStartWrong")?.addEventListener("click", () => startQuiz("wrong", "all"));
-    main.querySelector("#btnClearWrong")?.addEventListener("click", () => {
-      state.wrongIds = [];
-      saveState();
-      renderQuizHub(main);
-    });
-    main.querySelectorAll("[data-qchap]").forEach(el => {
-      el.addEventListener("click", () => startQuiz("practice", el.dataset.qchap));
-    });
-  }
-
   function shuffle(arr) {
     const a = arr.slice();
     for (let i = a.length - 1; i > 0; i--) {
@@ -1086,19 +919,12 @@
       quizSession.timerId = null;
     }
     let pool = window.REVIEW_DATA.quizzes.slice();
-    if (mode === "wrong") {
-      pool = pool.filter(q => state.wrongIds.includes(q.id));
-    } else if (mode === "tf") {
-      pool = shuffle(pool.filter(q => q.type === "判断题"));
-    } else if (mode === "quick10") {
-      pool = shuffle(pool).slice(0, Math.min(10, pool.length));
-    } else if (mode === "mock") {
-      pool = shuffle(pool).slice(0, Math.min(25, pool.length));
-    } else if (chapterId && chapterId !== "all") {
-      pool = pool.filter(q => q.chapter === chapterId);
-    } else {
-      pool = shuffle(pool);
-    }
+    if (mode === "wrong") pool = pool.filter(q => state.wrongIds.includes(q.id));
+    else if (mode === "tf") pool = shuffle(pool.filter(q => q.type === "判断题"));
+    else if (mode === "quick10") pool = shuffle(pool).slice(0, Math.min(10, pool.length));
+    else if (mode === "mock") pool = shuffle(pool).slice(0, Math.min(25, pool.length));
+    else if (chapterId && chapterId !== "all") pool = pool.filter(q => q.chapter === chapterId);
+    else pool = shuffle(pool);
 
     quizSession = {
       mode,
@@ -1129,15 +955,13 @@
 
   function formatTime(sec) {
     const s = Math.max(0, sec);
-    const m = String(Math.floor(s / 60)).padStart(2, "0");
-    const r = String(s % 60).padStart(2, "0");
-    return `${m}:${r}`;
+    return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   }
 
   function renderQuizRunner(main) {
     if (!quizSession.items.length) {
-      main.innerHTML = `<div class="card"><h3>当前没有题目</h3><button class="btn btn-primary" id="backQHub">返回题库首页</button></div>`;
-      main.querySelector("#backQHub").addEventListener("click", () => renderQuizHub(main));
+      main.innerHTML = `<div class="card"><h3>当前没有待刷题目</h3><button class="btn btn-primary" id="backHomeEmpty">返回复习步骤</button></div>`;
+      main.querySelector("#backHomeEmpty").addEventListener("click", () => navigate("home"));
       return;
     }
 
@@ -1154,17 +978,16 @@
     const keys = ["A", "B", "C", "D"];
     const pct = Math.round(((quizSession.index + 1) / quizSession.items.length) * 100);
     const modeLabel = {
-      mock: "期末模拟考",
-      wrong: "错题本专项",
-      quick10: "随手 10 题",
-      tf: "判断题专训",
-      practice: "章节刷题"
-    }[quizSession.mode] || "随堂刷题";
+      mock: "期末 25 题模拟",
+      wrong: "错题本复盘",
+      quick10: "随手刷 10 题",
+      tf: "高频判断题排雷",
+      practice: "本章随堂自测"
+    }[quizSession.mode] || "刷题";
 
     main.innerHTML = `
       <div class="quiz-toolbar">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-ghost btn-sm" id="quitQuizBtn">← 返回</button>
           <span class="badge badge-teal">${modeLabel}</span>
           <span class="mono" style="font-weight:800;font-size:13.5px;">${quizSession.index + 1} / ${quizSession.items.length}</span>
         </div>
@@ -1206,7 +1029,7 @@
             <div style="font-weight:800;margin-bottom:5px;color:${chosen === q.answer ? "var(--green)" : "var(--red)"};">
               ${chosen === q.answer ? "✓ 回答正确！" : `✗ 回答错误，正确答案是 ${keys[q.answer]}`}
             </div>
-            <div><strong>详细解析：</strong>${q.explain}</div>
+            <div><strong>解析：</strong>${q.explain}</div>
           </div>
         ` : ""}
 
@@ -1222,10 +1045,6 @@
       </div>
     `;
 
-    main.querySelector("#quitQuizBtn").addEventListener("click", () => {
-      if (quizSession.timerId) { clearInterval(quizSession.timerId); quizSession.timerId = null; }
-      renderQuizHub(main);
-    });
     main.querySelector("#finishQuizBtn").addEventListener("click", () => finalizeQuiz(main));
     main.querySelector("#submitLastBtn")?.addEventListener("click", () => finalizeQuiz(main));
     main.querySelector("#prevQBtn")?.addEventListener("click", () => { quizSession.index--; renderQuizRunner(main); });
@@ -1244,11 +1063,8 @@
         if (quizSession.mode !== "mock" && firstTime) {
           state.quizStats.answered++;
           bumpDailyActivity();
-          if (idx === q.answer) {
-            state.quizStats.correct++;
-          } else if (!state.wrongIds.includes(q.id)) {
-            state.wrongIds.push(q.id);
-          }
+          if (idx === q.answer) state.quizStats.correct++;
+          else if (!state.wrongIds.includes(q.id)) state.wrongIds.push(q.id);
           saveState();
         }
         renderQuizRunner(main);
@@ -1266,11 +1082,8 @@
         const chosen = quizSession.answers[q.id];
         state.quizStats.answered++;
         bumpDailyActivity();
-        if (chosen === q.answer) {
-          state.quizStats.correct++;
-        } else if (!state.wrongIds.includes(q.id)) {
-          state.wrongIds.push(q.id);
-        }
+        if (chosen === q.answer) state.quizStats.correct++;
+        else if (!state.wrongIds.includes(q.id)) state.wrongIds.push(q.id);
       }
       saveState();
     }
@@ -1291,16 +1104,16 @@
           <span class="badge ${score >= 80 ? "badge-green" : score >= 60 ? "badge-amber" : "badge-red"}">得分 ${score} 分</span>
           <span class="badge badge-blue">答对 ${right} / ${items.length} 题</span>
         </div>
-        <h1>${score >= 85 ? "稳操胜券！基础非常扎实" : score >= 60 ? "已过及格线，重点复盘下方错题" : "发现关键薄弱点，建议结合章节精讲重刷"}</h1>
+        <h1>${score >= 85 ? "非常扎实，继续保持！" : score >= 60 ? "已过及格线，重点复盘下方错题" : "发现薄弱点，先看下面解析"}</h1>
         <div class="chapter-hero-toolbar">
           <button class="btn btn-primary" id="retryBtn">再练一组</button>
-          <button class="btn btn-secondary" id="toWrongBtn">去错题本 (${state.wrongIds.length})</button>
-          <button class="btn btn-ghost" id="backHubBtn">返回题库</button>
+          ${state.wrongIds.length > 0 ? `<button class="btn btn-secondary" id="toWrongBtn">去消灭错题 (${state.wrongIds.length})</button>` : ""}
+          <button class="btn btn-ghost" id="backHomeSumBtn">返回步骤列表</button>
         </div>
       </div>
 
       <div class="card">
-        <h2 style="margin-top:0;font-size:16.5px;">逐题解析复盘</h2>
+        <h2 style="margin-top:0;font-size:16px;">逐题解析复盘</h2>
         ${items.map((q, i) => {
           const chosen = quizSession.answers[q.id];
           const ok = chosen === q.answer;
@@ -1321,12 +1134,12 @@
     `;
 
     main.querySelector("#retryBtn").addEventListener("click", () => startQuiz(quizSession.mode, quizSession.filterChapter));
-    main.querySelector("#toWrongBtn").addEventListener("click", () => startQuiz("wrong", "all"));
-    main.querySelector("#backHubBtn").addEventListener("click", () => renderQuizHub(main));
+    main.querySelector("#toWrongBtn")?.addEventListener("click", () => startQuiz("wrong", "all"));
+    main.querySelector("#backHomeSumBtn").addEventListener("click", () => navigate("home"));
   }
 
   /* ========================================================================
-     5. Swipeable Mobile-First Flashcards
+     FLASHCARDS VIEW (Swipeable)
      ======================================================================== */
   function renderFlashcards(main, param) {
     if (param && param.chapter) {
@@ -1336,36 +1149,26 @@
     }
 
     let pool = window.REVIEW_DATA.flashcards.slice();
-    if (fcSession.filterChapter !== "all") {
-      pool = pool.filter(c => c.chapter === fcSession.filterChapter);
-    }
-    if (fcSession.onlyWeak) {
-      pool = pool.filter(c => (state.flashcardLevel[c.id] || 1) < 3);
-    }
+    if (fcSession.filterChapter !== "all") pool = pool.filter(c => c.chapter === fcSession.filterChapter);
+    if (fcSession.onlyWeak) pool = pool.filter(c => (state.flashcardLevel[c.id] || 1) < 3);
     fcSession.items = pool;
     if (fcSession.index >= pool.length) fcSession.index = 0;
 
     const card = pool[fcSession.index];
-    const chapOptions = window.REVIEW_DATA.chapters
-      .filter(c => window.REVIEW_DATA.flashcards.some(f => f.chapter === c.id));
+    const chapOptions = window.REVIEW_DATA.chapters.filter(c => window.REVIEW_DATA.flashcards.some(f => f.chapter === c.id));
     const pct = pool.length ? Math.round(((fcSession.index + 1) / pool.length) * 100) : 100;
 
     main.innerHTML = `
       <div class="chapter-hero">
-        <div class="chapter-hero-badges">
-          <span class="badge badge-teal">手势滑动闪卡</span>
-          <span class="badge badge-blue">点击翻面 · 左右滑动切卡</span>
-        </div>
-        <h1>高频考点闪卡背诵</h1>
-        <div style="display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-top:10px;">
-          <select class="form-control" id="fcChapSel" style="flex:1;min-width:190px;max-width:280px;">
+        <h1>高频考点滑动闪卡</h1>
+        <p class="chapter-hero-desc">点卡片翻面，手机左右滑动切换下一张。</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <select class="form-control" id="fcChapSel" style="flex:1;min-width:180px;">
             <option value="all" ${fcSession.filterChapter === "all" ? "selected" : ""}>全部章节 (${window.REVIEW_DATA.flashcards.length}张)</option>
             ${chapOptions.map(c => `<option value="${c.id}" ${fcSession.filterChapter === c.id ? "selected" : ""}>${escapeHtml(c.shortCode)} ${escapeHtml(c.shortTitle || c.title)}</option>`).join("")}
           </select>
-          <button class="chip ${fcSession.onlyWeak ? "active" : ""}" id="fcWeakToggle">只看未掌握</button>
-          <span style="margin-left:auto;font-family:var(--font-mono);font-size:13px;color:var(--text-muted);font-weight:700;">
-            ${pool.length ? `${fcSession.index + 1} / ${pool.length}` : "0 / 0"}
-          </span>
+          <button class="chip ${fcSession.onlyWeak ? "active" : ""}" id="fcWeakToggle">只看未牢记</button>
+          <span class="mono" style="font-size:13px;color:var(--text-muted);font-weight:700;">${pool.length ? `${fcSession.index + 1}/${pool.length}` : "0/0"}</span>
         </div>
       </div>
 
@@ -1386,13 +1189,10 @@
               </div>
               <div class="flashcard-body">
                 ${fcSession.flipped
-                  ? `<div style="font-size:12px;color:var(--accent);font-weight:700;margin-bottom:8px;">参考答案 / 核心要点</div><div>${card.back}</div>`
-                  : `<div style="font-size:12px;color:var(--text-muted);font-weight:700;margin-bottom:8px;">提问（点击卡片翻面 · 左右滑动切卡）</div><div>${escapeHtml(card.front)}</div>`}
+                  ? `<div style="font-size:12px;color:var(--accent);font-weight:700;margin-bottom:8px;">参考答案</div><div>${card.back}</div>`
+                  : `<div style="font-size:12px;color:var(--text-muted);font-weight:700;margin-bottom:8px;">提问（点击翻面 · 左右滑动切卡）</div><div>${escapeHtml(card.front)}</div>`}
               </div>
-              <div style="font-size:12px;color:var(--text-muted);display:flex;justify-content:space-between;">
-                <span>${fcSession.flipped ? "点击下方按钮标记熟练度：" : "先在脑中回想 3 秒再翻面"}</span>
-                <span class="mono">${escapeHtml(card.id)}</span>
-              </div>
+              <div style="font-size:12px;color:var(--text-muted);">${fcSession.flipped ? "选一下掌握程度：" : "先在脑中回想 3 秒再点翻面"}</div>
             </div>
 
             <div class="fc-rate-grid">
@@ -1408,7 +1208,7 @@
             </div>
           </div>
         `;
-      })() : `<div class="card" style="text-align:center;padding:38px;">🎉 该筛选条件下所有闪卡已全部牢记！</div>`}
+      })() : `<div class="card" style="text-align:center;padding:34px;">🎉 这些闪卡已经全部牢记了！</div>`}
     `;
 
     main.querySelector("#fcChapSel").addEventListener("change", e => {
@@ -1451,20 +1251,9 @@
       });
     }
 
-    main.querySelector("#fcFlip")?.addEventListener("click", () => {
-      fcSession.flipped = !fcSession.flipped;
-      renderFlashcards(main);
-    });
-    main.querySelector("#fcPrev")?.addEventListener("click", () => {
-      fcSession.index = (fcSession.index - 1 + pool.length) % pool.length;
-      fcSession.flipped = false;
-      renderFlashcards(main);
-    });
-    main.querySelector("#fcNext")?.addEventListener("click", () => {
-      fcSession.index = (fcSession.index + 1) % pool.length;
-      fcSession.flipped = false;
-      renderFlashcards(main);
-    });
+    main.querySelector("#fcFlip")?.addEventListener("click", () => { fcSession.flipped = !fcSession.flipped; renderFlashcards(main); });
+    main.querySelector("#fcPrev")?.addEventListener("click", () => { fcSession.index = (fcSession.index - 1 + pool.length) % pool.length; fcSession.flipped = false; renderFlashcards(main); });
+    main.querySelector("#fcNext")?.addEventListener("click", () => { fcSession.index = (fcSession.index + 1) % pool.length; fcSession.flipped = false; renderFlashcards(main); });
     main.querySelectorAll("[data-fclvl]").forEach(btn => {
       btn.addEventListener("click", () => {
         if (!card) return;
@@ -1479,7 +1268,7 @@
   }
 
   /* ========================================================================
-     6. Global Search Modal (Ctrl+K)
+     GLOBAL SEARCH
      ======================================================================== */
   function openSearchModal() {
     const modal = document.getElementById("searchModal");
@@ -1498,92 +1287,71 @@
     const box = document.getElementById("searchResults");
     const q = rawQuery.trim().toLowerCase();
     if (!q) {
-      box.innerHTML = `<div class="search-empty">输入关键词即可跨章节、SFR、指令、题库与闪卡实时检索。<br>试试：<code>TMOD</code>、<code>74LS373</code>、<code>DA A</code>、<code>波特率</code>、<code>ADC0809</code></div>`;
+      box.innerHTML = `<div class="search-empty">试试搜索：<code>TMOD</code>、<code>74LS373</code>、<code>DA A</code>、<code>波特率</code>、<code>ADC0809</code></div>`;
       return;
     }
-
     const hits = [];
 
     if (searchScope === "all" || searchScope === "chapter") {
       for (const ch of window.REVIEW_DATA.chapters) {
         ch.sections.forEach((sec, idx) => {
-          const blob = [ch.title, sec.title, sec.intro || "", ...(sec.points || []), ...(sec.traps || []), ...(sec.codeExamples || []).map(e => e.title + " " + e.code)].join(" ").replace(/<[^>]+>/g, "");
+          const blob = [ch.title, sec.title, sec.intro || "", ...(sec.points || []), ...(sec.traps || [])].join(" ").replace(/<[^>]+>/g, "");
           const pos = blob.toLowerCase().indexOf(q);
           if (pos !== -1) {
-            const snippet = blob.slice(Math.max(0, pos - 28), pos + 82);
             hits.push({
               kind: "章节",
               title: `${ch.shortCode} ${ch.shortTitle || ch.title} → ${sec.title}`,
-              snippet: (pos > 28 ? "…" : "") + snippet + "…",
+              snippet: (pos > 24 ? "…" : "") + blob.slice(Math.max(0, pos - 24), pos + 78) + "…",
               action: () => openChapter(ch.id, `sec-${idx}`)
             });
           }
         });
       }
     }
-
     if (searchScope === "all" || searchScope === "instruction") {
       for (const it of window.REVIEW_DATA.instructions) {
         const blob = `${it.mnem} ${it.cat} ${it.flags} ${it.desc}`.replace(/<[^>]+>/g, "");
         if (blob.toLowerCase().includes(q)) {
           hits.push({
             kind: "指令",
-            title: `${it.mnem} (${it.cat} · ${it.cost})`,
-            snippet: blob.slice(0, 105),
+            title: `${it.mnem} (${it.cost})`,
+            snippet: blob.slice(0, 95),
             action: () => { refInstQuery = it.mnem.split(" ")[0]; navigate("reference", "instructions"); }
           });
         }
       }
     }
-
     if (searchScope === "all" || searchScope === "sfr") {
       for (const s of window.REVIEW_DATA.sfrs) {
         const blob = `${s.sym} ${s.name} ${s.addr} ${s.desc}`.replace(/<[^>]+>/g, "");
         if (blob.toLowerCase().includes(q)) {
-          hits.push({
-            kind: "SFR",
-            title: `${s.sym} (${s.name}) · 地址 ${s.addr}`,
-            snippet: blob.slice(0, 105),
-            action: () => navigate("reference", "sfrs")
-          });
+          hits.push({ kind: "SFR", title: `${s.sym} (${s.name}) · ${s.addr}`, snippet: blob.slice(0, 95), action: () => navigate("reference", "sfrs") });
         }
       }
     }
-
     if (searchScope === "all" || searchScope === "quiz") {
       for (const qu of window.REVIEW_DATA.quizzes) {
-        const blob = `${qu.question} ${qu.options.join(" ")} ${qu.explain}`.replace(/<[^>]+>/g, "");
+        const blob = `${qu.question} ${qu.explain}`.replace(/<[^>]+>/g, "");
         if (blob.toLowerCase().includes(q)) {
-          hits.push({
-            kind: "题库",
-            title: qu.question.slice(0, 60) + (qu.question.length > 60 ? "…" : ""),
-            snippet: qu.explain.replace(/<[^>]+>/g, "").slice(0, 95),
-            action: () => navigate("quiz", { chapter: qu.chapter })
-          });
+          hits.push({ kind: "题库", title: qu.question.slice(0, 56) + "…", snippet: qu.explain.replace(/<[^>]+>/g, "").slice(0, 90), action: () => navigate("quiz", { chapter: qu.chapter }) });
         }
       }
     }
-
     if (searchScope === "all" || searchScope === "flashcard") {
       for (const fc of window.REVIEW_DATA.flashcards) {
         const blob = `${fc.front} ${fc.back}`.replace(/<[^>]+>/g, "");
         if (blob.toLowerCase().includes(q)) {
-          hits.push({
-            kind: "闪卡",
-            title: fc.front,
-            snippet: fc.back.replace(/<[^>]+>/g, "").slice(0, 95),
-            action: () => navigate("flashcards", { chapter: fc.chapter })
-          });
+          hits.push({ kind: "闪卡", title: fc.front, snippet: fc.back.replace(/<[^>]+>/g, "").slice(0, 90), action: () => navigate("flashcards", { chapter: fc.chapter }) });
         }
       }
     }
 
     if (!hits.length) {
-      box.innerHTML = `<div class="search-empty">未找到与「${escapeHtml(rawQuery)}」相关的内容。</div>`;
+      box.innerHTML = `<div class="search-empty">未找到「${escapeHtml(rawQuery)}」相关内容。</div>`;
       return;
     }
 
-    const capped = hits.slice(0, 30);
+    const capped = hits.slice(0, 28);
     box.innerHTML = capped.map((h, i) => `
       <button class="search-hit" data-hit="${i}">
         <div class="search-hit-title"><span class="badge badge-teal">${h.kind}</span><span>${escapeHtml(h.title)}</span></div>
@@ -1600,38 +1368,19 @@
   }
 
   /* ========================================================================
-     Bootstrap & Event Bindings
+     BOOTSTRAP
      ======================================================================== */
   function init() {
     applyTheme();
-    updateGlobalProgressUI();
 
-    document.querySelectorAll(".nav-item[data-view], .tab-btn[data-view]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        navigate(btn.dataset.view);
-        closeMobileSidebar();
-      });
-    });
-
-    const toggleTheme = () => {
+    document.getElementById("backHomeBtn")?.addEventListener("click", () => navigate("home"));
+    document.getElementById("themeToggleBtn")?.addEventListener("click", () => {
       state.theme = state.theme === "dark" ? "light" : "dark";
       applyTheme();
       saveState();
-    };
-    document.getElementById("themeToggleBtn")?.addEventListener("click", toggleTheme);
-    document.getElementById("mobileThemeBtn")?.addEventListener("click", toggleTheme);
-
-    document.getElementById("openSidebarBtn")?.addEventListener("click", () => {
-      document.getElementById("sidebar").classList.add("open");
-      document.getElementById("sidebarBackdrop").classList.add("open");
     });
-    document.getElementById("closeSidebarBtn")?.addEventListener("click", closeMobileSidebar);
-    document.getElementById("sidebarBackdrop")?.addEventListener("click", closeMobileSidebar);
-
-    document.getElementById("printCheatBtn")?.addEventListener("click", () => window.print());
 
     document.getElementById("openSearchBtn")?.addEventListener("click", openSearchModal);
-    document.getElementById("mobileSearchBtn")?.addEventListener("click", openSearchModal);
     document.getElementById("closeSearchBtn")?.addEventListener("click", closeSearchModal);
     document.getElementById("searchModal")?.addEventListener("click", e => {
       if (e.target.id === "searchModal") closeSearchModal();
@@ -1647,48 +1396,28 @@
     });
 
     document.addEventListener("keydown", e => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        openSearchModal();
-        return;
-      }
-      if (e.key === "Escape" && !document.getElementById("searchModal").hidden) {
-        closeSearchModal();
-        return;
-      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openSearchModal(); return; }
+      if (e.key === "Escape" && !document.getElementById("searchModal").hidden) { closeSearchModal(); return; }
       if (currentView === "flashcards" && document.getElementById("searchModal").hidden && !["INPUT","TEXTAREA","SELECT"].includes(document.activeElement?.tagName)) {
-        if (e.code === "Space") {
-          e.preventDefault();
-          document.getElementById("fcFlip")?.click();
-        } else if (e.key === "ArrowRight") {
-          document.getElementById("fcNext")?.click();
-        } else if (e.key === "ArrowLeft") {
-          document.getElementById("fcPrev")?.click();
-        } else if (["1","2","3"].includes(e.key)) {
-          document.querySelector(`[data-fclvl="${e.key}"]`)?.click();
-        }
+        if (e.code === "Space") { e.preventDefault(); document.getElementById("fcFlip")?.click(); }
+        else if (e.key === "ArrowRight") document.getElementById("fcNext")?.click();
+        else if (e.key === "ArrowLeft") document.getElementById("fcPrev")?.click();
+        else if (["1","2","3"].includes(e.key)) document.querySelector(`[data-fclvl="${e.key}"]`)?.click();
       }
     });
 
     function handleHash() {
       const raw = (location.hash || "").replace(/^#/, "");
-      if (!raw || raw === "dashboard") {
-        navigate("dashboard", null, true);
-      } else if (raw.startsWith("chapter/")) {
+      if (!raw || raw === "home" || raw === "dashboard") navigate("home", null, true);
+      else if (raw.startsWith("chapter/")) {
         const cid = raw.split("/")[1];
         if (window.REVIEW_DATA.chapters.some(c => c.id === cid)) openChapter(cid, null, true);
-        else navigate("dashboard", null, true);
-      } else if (raw.startsWith("labs")) {
-        navigate("labs", raw.split("/")[1] || "memory", true);
-      } else if (raw.startsWith("reference")) {
-        navigate("reference", raw.split("/")[1] || "instructions", true);
-      } else if (raw === "quiz") {
-        navigate("quiz", null, true);
-      } else if (raw === "flashcards") {
-        navigate("flashcards", null, true);
-      } else {
-        navigate("dashboard", null, true);
-      }
+        else navigate("home", null, true);
+      } else if (raw.startsWith("labs")) navigate("labs", raw.split("/")[1] || "memory", true);
+      else if (raw.startsWith("reference")) navigate("reference", raw.split("/")[1] || "instructions", true);
+      else if (raw === "flashcards") navigate("flashcards", null, true);
+      else if (raw === "quiz") navigate("quiz", null, true);
+      else navigate("home", null, true);
     }
 
     window.addEventListener("hashchange", handleHash);

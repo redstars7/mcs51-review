@@ -7,137 +7,39 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="MCS-51复习" />
-  <title>微机原理与接口技术 · MCS-51 移动复习站</title>
+  <title>微机原理与接口技术 · 按步复习指南</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Left Sidebar (Desktop persistent / Mobile slide-over chapter drawer) -->
-    <aside class="sidebar" id="sidebar" aria-label="章节与导航侧栏">
-      <div class="sidebar-header">
-        <div class="brand">
-          <div class="brand-chip" aria-hidden="true">8051</div>
-          <div>
-            <div class="brand-title">微机原理与接口技术</div>
-            <div class="brand-sub">教材 + 12讲PPT 同步复习站</div>
-          </div>
+  <!-- Ultra-clean minimal sticky header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <button class="back-pill" id="backHomeBtn" hidden>← 返回复习步骤</button>
+        <div class="brand-inline" id="homeBrand">
+          <span class="brand-dot" aria-hidden="true">8051</span>
+          <span class="brand-name">微机接口 · 按步复习</span>
         </div>
-        <button class="icon-btn mobile-only" id="closeSidebarBtn" aria-label="关闭目录">✕</button>
+        <div class="page-crumb" id="pageCrumb" hidden></div>
       </div>
-
-      <div class="sidebar-search">
-        <button class="search-trigger" id="openSearchBtn">
-          <span class="search-icon">⌕</span>
-          <span>全局检索知识点 / 寄存器 / 指令...</span>
-          <kbd>Ctrl K</kbd>
-        </button>
+      <div class="topbar-right">
+        <button class="icon-btn" id="openSearchBtn" aria-label="搜索知识点" title="搜索 (Ctrl+K)">⌕</button>
+        <button class="icon-btn" id="themeToggleBtn" aria-label="切换深浅模式" title="切换深浅色">☾</button>
       </div>
-
-      <nav class="nav-primary desktop-only-nav" aria-label="主导航">
-        <button class="nav-item active" data-view="dashboard">
-          <span class="nav-ico">◈</span>
-          <span>复习总览 &amp; 冲刺</span>
-        </button>
-        <button class="nav-item" data-view="quiz">
-          <span class="nav-ico">✓</span>
-          <span>刷题 &amp; 期末模拟</span>
-          <span class="nav-pill accent" id="wrongCountBadge" hidden>0 错题</span>
-        </button>
-        <button class="nav-item" data-view="flashcards">
-          <span class="nav-ico">❐</span>
-          <span>滑动记忆闪卡</span>
-        </button>
-        <button class="nav-item" data-view="reference">
-          <span class="nav-ico">⊞</span>
-          <span>指令 / SFR / 公式速查</span>
-        </button>
-        <button class="nav-item" data-view="labs">
-          <span class="nav-ico">⚙</span>
-          <span>交互式硬件计算器</span>
-          <span class="nav-pill">6 工具</span>
-        </button>
-      </nav>
-
-      <div class="sidebar-section-label">
-        <span>核心课程章节（PPT 12讲）</span>
-        <span class="mini-progress" id="sidebarProgress">0/16</span>
-      </div>
-      <div class="chapter-list" id="pptChapterList"></div>
-
-      <div class="sidebar-section-label">
-        <span>教材拓展章节（自学/综合）</span>
-      </div>
-      <div class="chapter-list" id="bookExtraChapterList"></div>
-
-      <div class="sidebar-footer">
-        <button class="theme-toggle" id="themeToggleBtn">
-          <span id="themeIcon">☾</span>
-          <span id="themeLabel">切换深色护眼模式</span>
-        </button>
-      </div>
-    </aside>
-
-    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
-
-    <!-- Main Workspace -->
-    <div class="main-area">
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="mobile-drawer-pill mobile-only" id="openSidebarBtn" aria-label="打开章节目录">
-            <span>☰</span>
-            <span>目录</span>
-          </button>
-          <div class="breadcrumb" id="breadcrumb">复习总览</div>
-        </div>
-        <div class="topbar-right">
-          <button class="icon-btn mobile-only" id="mobileSearchBtn" aria-label="搜索">⌕</button>
-          <button class="icon-btn mobile-only" id="mobileThemeBtn" aria-label="切换深浅模式">☾</button>
-          <div class="study-meter desktop-only-flex" title="章节掌握进度">
-            <span class="meter-label">掌握度</span>
-            <div class="meter-bar"><div class="meter-fill" id="topMeterFill" style="width:0%"></div></div>
-            <span class="meter-pct" id="topMeterPct">0%</span>
-          </div>
-          <button class="btn btn-ghost btn-sm desktop-only-flex" id="printCheatBtn" title="打印当前页或速查表">打印 / PDF</button>
-        </div>
-      </header>
-
-      <main class="content" id="mainContent">
-        <!-- Rendered dynamically by app.js -->
-      </main>
     </div>
+  </header>
 
-    <!-- Mobile Sticky Bottom Tab Bar -->
-    <nav class="mobile-tabbar mobile-only" id="mobileTabbar" aria-label="手机底部导航">
-      <button class="tab-btn active" data-view="dashboard">
-        <span class="tab-ico">◈</span>
-        <span class="tab-lbl">复习</span>
-      </button>
-      <button class="tab-btn" data-view="quiz">
-        <span class="tab-ico">✓</span>
-        <span class="tab-lbl">刷题</span>
-        <span class="tab-dot" id="mobileWrongDot" hidden></span>
-      </button>
-      <button class="tab-btn" data-view="flashcards">
-        <span class="tab-ico">❐</span>
-        <span class="tab-lbl">闪卡</span>
-      </button>
-      <button class="tab-btn" data-view="reference">
-        <span class="tab-ico">⊞</span>
-        <span class="tab-lbl">速查</span>
-      </button>
-      <button class="tab-btn" data-view="labs">
-        <span class="tab-ico">⚙</span>
-        <span class="tab-lbl">计算器</span>
-      </button>
-    </nav>
-  </div>
+  <!-- Single-column focused vertical content -->
+  <main class="page-wrap" id="mainContent">
+    <!-- Rendered dynamically by app.js -->
+  </main>
 
   <!-- Global Search Modal -->
   <div class="modal-overlay" id="searchModal" hidden>
-    <div class="modal-card search-modal-card" role="dialog" aria-modal="true" aria-label="全局检索">
+    <div class="modal-card search-modal-card" role="dialog" aria-modal="true" aria-label="搜索知识点">
       <div class="search-modal-head">
         <span class="search-icon">⌕</span>
         <input type="text" id="globalSearchInput" placeholder="搜索：74LS373、TMOD、波特率、DA A、中断入口..." autocomplete="off" />
@@ -152,12 +54,12 @@
         <button class="chip" data-scope="flashcard">闪卡</button>
       </div>
       <div class="search-results" id="searchResults">
-        <div class="search-empty">输入任意关键词即可跨章节、寄存器、指令、题库与闪卡实时检索。</div>
+        <div class="search-empty">输入任意关键词即可跨章节、寄存器、指令、题库与闪卡实时搜索。</div>
       </div>
     </div>
   </div>
 
-  <!-- Data Modules (Works seamlessly on GitHub Pages HTTPS & local file://) -->
+  <!-- Data & App Modules -->
   <script src="data/registry.js"></script>
   <script src="data/chapters_1_4.js"></script>
   <script src="data/chapters_5_8.js"></script>
